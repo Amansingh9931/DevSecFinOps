@@ -1,0 +1,80 @@
+
+name: DevSecFinOps CI-CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-scan:
+    name: Build, Test and Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Checkout source code
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # Step 2: Setup Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Step 3: Install dependencies
+      - name: Install Dependencies
+        run: npm ci
+
+      # Step 4: Run automated tests
+      - name: Run Jest Tests
+        run: npm test
+
+      # Step 5: Build Docker image
+      - name: Build Docker Image
+        run: |
+          docker build --pull \
+            -t devsecfinops:${{ github.sha }} .
+
+      # Step 6: Scan Docker image using Trivy
+      - name: Trivy Security Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: devsecfinops:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL
+
+      # Step 7: Login to Docker Hub
+      - name: Login to Docker Hub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Step 8: Push Docker image
+      - name: Push Docker Image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          docker tag devsecfinops:${{ github.sha }} \
+            "$DOCKERHUB_USERNAME/devsecfinops:latest"
+
+          docker tag devsecfinops:${{ github.sha }} \
+            "$DOCKERHUB_USERNAME/devsecfinops:${{ github.sha }}"
+
+          docker push "$DOCKERHUB_USERNAME/devsecfinops:latest"
+
+          docker push "$DOCKERHUB_USERNAME/devsecfinops:${{ github.sha }}"
