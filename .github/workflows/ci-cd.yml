@@ -46,7 +46,7 @@ jobs:
 
       # Step 6: Scan Docker image using Trivy
       - name: Trivy Security Scan
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: devsecfinops:${{ github.sha }}
           format: table
