@@ -2,6 +2,8 @@
 # Use official Node.js LTS image
 FROM node:22-alpine
 
+RUN npm install --global npm@latest
+
 # Set working directory
 WORKDIR /app
 
